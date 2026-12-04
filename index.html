@@ -164,12 +164,47 @@ select { appearance: none; -webkit-appearance: none; border-radius: 14px; paddin
 .hero.swap-out { opacity: 0; transform: scale(.96); transition: transform .24s ease, opacity .24s ease; }
 .hero.swap-in { animation: swapin .36s ease; }
 @keyframes swapin { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
-.mascot-slot { width: 116px; height: 116px; flex: none; margin-left: -6px; }
-.mascot { width: 116px; height: 116px; display: block; }
+.mascot-slot { width: 104px; height: 104px; flex: none; margin-left: -8px; }
+.mascot { width: 104px; height: 104px; display: block; }
 .mascot.pop { animation: pop .52s cubic-bezier(.34, 1.8, .64, 1); }
 @keyframes pop { from { transform: scale(.5); } to { transform: scale(1); } }
 .say { font-size: 20px; font-weight: 700; line-height: 1.3; margin-top: 6px; }
-.hint { font-size: 11px; color: rgba(255,255,255,.6); margin-top: 10px; }
+.hint { font-size: 12px; color: rgba(255,255,255,.66); margin-top: 12px; }
+
+/* การ์ดหลัก: จัดใหม่ให้ข้อความไม่ถูกตัด */
+.subtitle { overflow-wrap: anywhere; }
+.hero { box-shadow: 0 14px 34px -18px rgba(43,39,128,.65); }
+.hero h2 { text-wrap: balance; }
+.hero .when { font-weight: 700; margin-top: 10px; font-size: 15px; }
+.hero-prep { margin-top: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(255,255,255,.14); font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.prog { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.prog .bar { flex: 1; margin: 0; }
+.prog .left { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.tik { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.tik-name { margin-top: 0 !important; }
+.bubble {
+  position: relative; margin-top: 8px; padding: 10px 14px 11px; border-radius: 18px 18px 18px 6px;
+  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.24);
+  font-size: 17px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty;
+}
+.tik-info {
+  margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: rgba(0,0,0,.16);
+  font-size: 14px; line-height: 1.45; color: rgba(255,255,255,.94); overflow-wrap: anywhere;
+}
+.status { display: flex; align-items: center; gap: 10px; line-height: 1.4; }
+.sdot { width: 8px; height: 8px; border-radius: 50%; background: #22C55E; flex: none; box-shadow: 0 0 0 3px rgba(34,197,94,.18); }
+.status.warn .sdot { background: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+.off-tag { flex: none; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--surface); color: var(--text2); }
+.cls-title { font-size: 16px; line-height: 1.3; }
+.status .chev { flex: none; font-size: 20px; line-height: 1; opacity: .55; margin-top: -2px; }
+.chip.sel { box-shadow: 0 8px 18px -10px var(--accent); }
+@media (max-width: 350px) {
+  .mascot-slot, .mascot { width: 88px; height: 88px; }
+  .bubble { font-size: 16px; }
+  .title { font-size: 25px; }
+  .chips { gap: 6px; }
+  .chip .d { font-size: 14px; }
+}
 .seg { display: inline-flex; background: var(--surface2); border-radius: 12px; padding: 3px; gap: 2px; }
 .seg button { padding: 6px 14px; border-radius: 9px; font-size: 14px; font-weight: 600; color: var(--text2); }
 .seg button.on { background: var(--accent); color: #fff; }

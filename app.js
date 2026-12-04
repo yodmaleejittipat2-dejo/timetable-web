@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var C = window.TT_CONFIG || {};
-  var WEB_VERSION = "web-13";
+  var WEB_VERSION = "web-14";
   var app = document.getElementById("app");
   var SKINS = ["normal", "glass", "glass-clear", "glass-blur", "halloween", "christmas"];
   function applySkin(v) {
@@ -393,10 +393,11 @@
   function renderHome() {
     var now = new Date(), today = dayStart(now), cfg = S.cfg;
     var off = dayOff(today), m = minsOf(now), cur = current(now), nx = nextClass(now);
-    var tag, title, sub = "", when = "", target = null, prog = -1;
+    var tag, title, sub = "", when = "", target = null, prog = -1, leftTxt = "";
     if (cur && !cur.lunch) {
       tag = "กำลังเรียน · คาบ " + cur.label; title = cur.title; sub = info(cur);
-      when = hm(cur.start) + "–" + hm(cur.end) + " · เหลืออีก " + duration(cur.end - m);
+      when = hm(cur.start) + "–" + hm(cur.end) + " น.";
+      leftTxt = "เหลือ " + duration(cur.end - m);
       target = cur; prog = (m - cur.start) / (cur.end - cur.start);
     } else if (nx) {
       var b = nx.block, mins = Math.floor((nx.time - now) / 60000);
@@ -416,7 +417,7 @@
     var newest = S.posts.reduce(function (a, p) { return Math.max(a, p.id); }, 0);
     var unread = newest > lastSeen();
     var h = '<div class="row top"><div class="grow"><div class="title">ตารางเรียน</div>' +
-      '<div class="muted small ellipsis">' + esc(cfg.level + " · ห้อง " + cfg.room + " · ภาคเรียนที่ " + cfg.term + "/" + cfg.year) + '</div></div>' +
+      '<div class="muted small subtitle">' + esc(cfg.level + " · ห้อง " + cfg.room + " · ภาคเรียนที่ " + cfg.term + "/" + cfg.year) + '</div></div>' +
       '<button class="icon-btn" data-go="#feed" aria-label="กิจกรรม">' + IC.feed + (unread ? '<span class="dot"></span>' : '') + '</button>' +
       '<button class="icon-btn" data-go="#settings" aria-label="ตั้งค่า">' + IC.gear + '</button></div>';
 
@@ -432,7 +433,7 @@
     if (off === "ปิดภาคเรียน") { mood = "sleep"; say = "ปิดเทอมแล้ว พักผ่อนให้เต็มที่นะ"; saySub = nx ? "เปิดเรียน " + dWithDay(nx.date) : "รอแอดมินอัปเดตวันเปิดเทอม"; }
     else if (off === "วันหยุดสุดสัปดาห์") { mood = "sleep"; say = "วันหยุดสุดสัปดาห์ พักผ่อนเยอะๆ นะ"; saySub = nextTxt(); }
     else if (off) { mood = "sleep"; say = "วันนี้หยุด · " + off; saySub = nextTxt(); }
-    else if (cur && !cur.lunch) { mood = "study"; say = "ตั้งใจเรียนนะ!"; saySub = cur.title + " · เหลืออีก " + duration(cur.end - m); }
+    else if (cur && !cur.lunch) { mood = "study"; say = "ตั้งใจเรียนนะ!"; saySub = cur.title + " · " + hm(cur.start) + "–" + hm(cur.end) + " น."; }
     else if (cur) { mood = "eat"; say = "กินข้าวให้อร่อยนะ!"; saySub = nx && sameDay(nx.date, today) ? "อีก " + duration(Math.floor((nx.time - now) / 60000)) + " เข้าเรียน " + nx.block.title : ""; }
     else if (tb.length && m < tb[0].start) { mood = "morning"; say = "อรุณสวัสดิ์! วันนี้เรียน " + tb.length + " วิชา"; saySub = "คาบแรก " + tb[0].title + " · " + hm(tb[0].start); }
     else if (now.getHours() >= 21 || now.getHours() < 5) { mood = "sleep"; say = "ดึกแล้ว นอนหลับฝันดีนะ"; saySub = nextTxt(); }
@@ -462,14 +463,16 @@
     var heroMascot = store("tt_hero") === "mascot";
     var tDate = target ? (cur && !cur.lunch ? today : nx ? nx.date : today) : null;
     var tStr = tDate ? tDate.getFullYear() + "-" + pad(tDate.getMonth() + 1) + "-" + pad(tDate.getDate()) : "";
+    var progHtml = prog >= 0 ? '<div class="prog"><div class="bar"><i style="width:' + Math.max(2, Math.min(100, prog * 100)) + '%"></i></div>' +
+      (leftTxt ? '<span class="left">' + esc(leftTxt) + '</span>' : '') + '</div>' : '';
     if (heroMascot) {
       getMascot().setMood(mood);
       h += '<div class="hero" id="hero"><div class="row"><div class="grow soft small">' + DAY_FULL[dow(today)] + " " + dLong(today) + '</div></div>' +
-        '<div class="row" style="align-items:center;gap:8px"><div id="mascot-slot" class="mascot-slot"></div>' +
-        '<div class="grow"><span class="pill" style="margin-top:0">' + (document.documentElement.getAttribute("data-skin") === "halloween" ? "👻 น้องติ๊กผีน้อย" : document.documentElement.getAttribute("data-skin") === "christmas" ? "🎅 น้องติ๊กซานต้า" : "น้องติ๊ก") + '</span>' +
-        '<div class="say">' + esc(say) + '</div>' + (saySub ? '<div class="soft">' + esc(saySub) + '</div>' : '') + '</div></div>' +
-        (spPill ? '<div style="margin-top:8px">' + spPill + '</div>' : '') +
-        (prog >= 0 ? '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, prog * 100)) + '%"></i></div>' : '') +
+        '<div class="tik"><div id="mascot-slot" class="mascot-slot"></div>' +
+        '<div class="grow"><span class="pill tik-name">' + (document.documentElement.getAttribute("data-skin") === "halloween" ? "👻 น้องติ๊กผีน้อย" : document.documentElement.getAttribute("data-skin") === "christmas" ? "🎅 น้องติ๊กซานต้า" : "น้องติ๊ก") + '</span>' +
+        '<div class="bubble">' + esc(say) + '</div></div></div>' +
+        (saySub ? '<div class="tik-info">' + esc(saySub) + '</div>' : '') +
+        (spPill ? '<div class="pills">' + spPill + '</div>' : '') + progHtml +
         '<div class="hint">แตะเพื่อเล่นกับน้องติ๊ก · กดค้างเพื่อกลับไปดูวิชา</div></div>';
     } else {
       h += '<div class="hero" id="hero"' + (target ? ' data-go="#d/' + target.day + '/' + target.from + '/' + tStr + '"' : '') + '>' +
@@ -477,9 +480,8 @@
         (target ? '<span style="width:10px;height:10px;border-radius:50%;background:' + color(target.code) + '"></span>' : '') + '</div>' +
         '<div class="pills"><span class="pill">' + esc(tag) + '</span>' + spPill + '</div><h2 class="clamp2">' + esc(title) + '</h2>' +
         (sub ? '<div class="soft">' + esc(sub) + '</div>' : '') +
-        (when ? '<div class="b" style="margin-top:10px">' + esc(when) + '</div>' : '') +
-        (heroPrep ? '<div class="b" style="margin-top:6px">🎒 เตรียม: ' + esc(heroPrep) + '</div>' : '') +
-        (prog >= 0 ? '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, prog * 100)) + '%"></i></div>' : '') +
+        (when ? '<div class="when">' + esc(when) + '</div>' : '') +
+        (heroPrep ? '<div class="hero-prep">🎒 ' + esc(heroPrep) + '</div>' : '') + progHtml +
         (store("tt_hint") ? '' : '<div class="hint">กดค้างเพื่อดูน้องติ๊ก ✨</div>') + '</div>';
     }
 
@@ -610,12 +612,12 @@
   function statusHtml() {
     var p = pushState();
     var text, warn = false;
-    if (p === "on") text = "● แจ้งเตือนเปิดอยู่ · เตือนก่อน " + S.prefs.lead + " นาที" + (S.prefs.atStart ? " และตอนเริ่มคาบ" : "");
-    else if (p === "install") { text = "! เพิ่มแอปไปที่หน้าจอโฮมก่อน เพื่อเปิดการแจ้งเตือน · แตะเพื่อดูวิธี"; warn = true; }
+    if (p === "on") text = "แจ้งเตือนเปิดอยู่ · ก่อนเรียน " + S.prefs.lead + " นาที" + (S.prefs.atStart ? " และตอนเริ่มคาบ" : "");
+    else if (p === "install") { text = "เพิ่มแอปไปที่หน้าจอโฮมก่อน จึงจะเปิดการแจ้งเตือนได้"; warn = true; }
     else if (p === "unsupported") text = "เครื่องนี้ยังไม่รองรับการแจ้งเตือน (ต้องเป็น iOS 16.4 ขึ้นไป)";
-    else { text = "! ยังไม่ได้เปิดการแจ้งเตือน · แตะเพื่อเปิด"; warn = true; }
-    if (S.offline) text += " · ออฟไลน์";
-    return '<div class="status' + (warn ? " warn" : "") + '" data-go="#settings">' + esc(text) + '</div>';
+    else { text = "ยังไม่ได้เปิดการแจ้งเตือน"; warn = true; }
+    return '<div class="status' + (warn ? " warn" : "") + '" data-go="#settings"><span class="sdot"></span><span class="grow">' + esc(text) + '</span>' +
+      (S.offline ? '<span class="off-tag">ออฟไลน์</span>' : '') + '<span class="chev" aria-hidden="true">›</span></div>';
   }
 
   function listHtml() {
@@ -648,8 +650,8 @@
       h += '<button class="cls' + (st === 1 ? " now" : "") + (dim ? " past" : "") + '" data-go="#d/' + b.day + '/' + b.from + '/' + ds + '">' +
         '<div class="time"><div class="s">' + hm(b.start) + '</div><div class="e">' + hm(b.end) + '</div></div>' +
         '<div class="vbar" style="background:' + color(b.code) + '"></div>' +
-        '<div class="grow"><div class="b ellipsis" style="font-size:16px">' + esc(b.title) + '</div>' +
-        '<div class="small muted ellipsis">' + esc(line2) + '</div>' +
+        '<div class="grow"><div class="b clamp2 cls-title">' + esc(b.title) + '</div>' +
+        '<div class="small muted meta">' + esc(line2) + '</div>' +
         (b.teacher ? '<div class="small muted ellipsis">' + esc(b.teacher) + '</div>' : '') +
         (prepFor(b) ? '<div class="small b ellipsis" style="color:var(--accent)">🎒 ' + esc(prepFor(b)) + '</div>' : '') + '</div>' +
         (st === 1 ? '<span class="pill accent-pill">ตอนนี้</span>' : note ? '<span class="pill soft-pill">โน้ต</span>' : '') + '</button>';
