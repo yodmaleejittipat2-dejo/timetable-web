@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var C = window.TT_CONFIG || {};
-  var WEB_VERSION = "web-15";
+  var WEB_VERSION = "web-16";
   var app = document.getElementById("app");
   var SKINS = ["normal", "glass", "glass-clear", "glass-blur", "halloween", "christmas", "newyear", "cny"];
   /** ธีมที่ใช้จริง: ช่วงเทศกาลเปลี่ยนให้เอง (ปิดได้ในตั้งค่า) แล้วกลับเป็นธีมเดิมเมื่อหมดเทศกาล */
@@ -380,14 +380,82 @@
     if (isVideo) h += '<div class="play">' + IC.play + '</div>';
     return h + '</div>';
   }
+  // ดูรูปแบบซูมได้: จีบนิ้ว · แตะสองครั้ง · ลากดูส่วนอื่น · ล้อเมาส์ · ปัดลงเพื่อปิด
+  function zoomable(box, img) {
+    var s = 1, tx = 0, ty = 0, pts = {}, start = null, lastTap = 0, dragY = 0, MAX = 5;
+    img.style.touchAction = "none"; box.style.touchAction = "none";
+    function bounds() {
+      var w = img.offsetWidth * s, h = img.offsetHeight * s, W = box.clientWidth, H = box.clientHeight;
+      var mx = Math.max(0, (w - W) / 2), my = Math.max(0, (h - H) / 2);
+      tx = Math.max(-mx, Math.min(mx, tx)); ty = Math.max(-my, Math.min(my, ty));
+    }
+    function apply(anim) {
+      img.style.transition = anim ? "transform .24s ease-out" : "none";
+      img.style.transform = "translate(" + tx + "px," + (ty + dragY) + "px) scale(" + s + ")";
+      box.style.background = "rgba(0,0,0," + Math.max(0.2, 1 - Math.abs(dragY) / (box.clientHeight * 0.6)) + ")";
+    }
+    // ซูมรอบจุด (cx, cy) ในพิกัดจอ
+    function zoomAt(ns, cx, cy) {
+      ns = Math.max(1, Math.min(MAX, ns));
+      var r = box.getBoundingClientRect(), ox = cx - r.left - r.width / 2, oy = cy - r.top - r.height / 2;
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s === 1) { tx = 0; ty = 0; }
+      bounds();
+    }
+    function list() { return Object.keys(pts).map(function (k) { return pts[k]; }); }
+    box.addEventListener("pointerdown", function (e) {
+      if (e.target.closest(".close")) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      try { box.setPointerCapture(e.pointerId); } catch (er) {}
+      var L = list();
+      if (L.length === 2) start = { d: Math.hypot(L[0].x - L[1].x, L[0].y - L[1].y), s: s, cx: (L[0].x + L[1].x) / 2, cy: (L[0].y + L[1].y) / 2, tx: tx, ty: ty };
+      else if (L.length === 1) {
+        var now = Date.now();
+        if (now - lastTap < 300) { zoomAt(s > 1.05 ? 1 : 2.6, e.clientX, e.clientY); apply(true); lastTap = 0; start = null; return; }
+        lastTap = now;
+        start = { x: e.clientX, y: e.clientY, tx: tx, ty: ty, one: true };
+      }
+    });
+    box.addEventListener("pointermove", function (e) {
+      if (!pts[e.pointerId] || !start) return;
+      pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+      var L = list();
+      if (L.length >= 2 && start.d) {
+        var d = Math.hypot(L[0].x - L[1].x, L[0].y - L[1].y), cx = (L[0].x + L[1].x) / 2, cy = (L[0].y + L[1].y) / 2;
+        s = start.s; tx = start.tx + (cx - start.cx); ty = start.ty + (cy - start.cy);
+        zoomAt(start.s * d / start.d, cx, cy); apply(false);
+      } else if (L.length === 1 && start.one) {
+        var dx = e.clientX - start.x, dy = e.clientY - start.y;
+        if (Math.abs(dx) + Math.abs(dy) > 8) lastTap = 0;
+        if (s > 1.01) { tx = start.tx + dx; ty = start.ty + dy; bounds(); }
+        else dragY = dy > 0 ? dy : dy * 0.4;
+        apply(false);
+      }
+    });
+    function up(e) {
+      delete pts[e.pointerId];
+      var L = list();
+      if (L.length === 1) { start = { x: L[0].x, y: L[0].y, tx: tx, ty: ty, one: true }; return; }
+      if (L.length) return;
+      start = null;
+      if (dragY > box.clientHeight * 0.18) { box.style.transition = "opacity .18s"; box.style.opacity = "0"; dragY = box.clientHeight; apply(true); setTimeout(function () { box.remove(); }, 180); return; }
+      if (dragY) { dragY = 0; apply(true); }
+    }
+    box.addEventListener("pointerup", up);
+    box.addEventListener("pointercancel", up);
+    box.addEventListener("wheel", function (e) { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); apply(false); }, { passive: false });
+    window.addEventListener("resize", function () { bounds(); apply(false); });
+  }
   function openViewer(p) {
     var v = document.createElement("div");
     v.className = "viewer";
     v.innerHTML = (p.media_type === "video"
       ? '<video src="' + esc(p.media_url) + '" controls autoplay playsinline preload="auto"' + (p.thumb_url ? ' poster="' + esc(p.thumb_url) + '"' : '') + '></video>' +
         '<div class="vmsg">กำลังโหลดวิดีโอ…</div>'
-      : '<img src="' + esc(p.media_url) + '" alt="">') + '<button class="close" aria-label="ปิด">✕</button>';
+      : '<img src="' + esc(p.media_url) + '" alt="" draggable="false"><div class="zhint">จีบนิ้วหรือแตะสองครั้งเพื่อซูม · ปัดลงเพื่อปิด</div>') + '<button class="close" aria-label="ปิด">✕</button>';
     v.querySelector(".close").onclick = function () { v.remove(); };
+    var zimg = v.querySelector("img");
+    if (zimg) zoomable(v, zimg);
     var vid = v.querySelector("video"), msg = v.querySelector(".vmsg");
     if (vid) {
       var hide = function () { msg.style.display = "none"; };
