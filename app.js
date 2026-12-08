@@ -2,11 +2,24 @@
 (function () {
   "use strict";
   var C = window.TT_CONFIG || {};
-  var WEB_VERSION = "web-14";
+  var WEB_VERSION = "web-15";
   var app = document.getElementById("app");
-  var SKINS = ["normal", "glass", "glass-clear", "glass-blur", "halloween", "christmas"];
+  var SKINS = ["normal", "glass", "glass-clear", "glass-blur", "halloween", "christmas", "newyear", "cny"];
+  /** ธีมที่ใช้จริง: ช่วงเทศกาลเปลี่ยนให้เอง (ปิดได้ในตั้งค่า) แล้วกลับเป็นธีมเดิมเมื่อหมดเทศกาล */
+  function effSkin() {
+    var base = null;
+    try { base = localStorage.getItem("tt_skin"); } catch (e) {}
+    base = SKINS.indexOf(base) >= 0 ? base : "normal";
+    var auto = true, skip = "";
+    try { auto = localStorage.getItem("tt_auto") !== "0"; skip = localStorage.getItem("tt_autoskip") || ""; } catch (e) {}
+    var f = auto && window.Festival ? window.Festival.current(new Date()) : null;
+    if (f && skip !== f.key && base !== f.mode) return { v: f.mode, auto: true, base: base };
+    return { v: base, auto: false, base: base };
+  }
+  var skinNow = "";
   function applySkin(v) {
     v = SKINS.indexOf(v) >= 0 ? v : "normal";
+    skinNow = v;
     var k = v.indexOf("glass") === 0 ? "glass" : v;
     var de = document.documentElement;
     de.setAttribute("data-skin", k);
@@ -14,14 +27,16 @@
     var gm = "dark";
     try { gm = localStorage.getItem("tt_gmode") === "light" ? "light" : "dark"; } catch (e) {}
     de.setAttribute("data-gmode", gm);
+    if (window.FestBG) window.FestBG.set(k);
+    if (window.FestFX && window.Festival) window.FestFX.set(k === "newyear" || k === "cny" ? k : "", window.Festival.special(new Date()));
     if (window.SnowFX) { if (k === "christmas") { if (document.body) window.SnowFX.start(); else document.addEventListener("DOMContentLoaded", function () { if (de.getAttribute("data-skin") === "christmas") window.SnowFX.start(); }); } else window.SnowFX.stop(); }
     var tc = document.querySelectorAll('meta[name="theme-color"]');
     for (var i = 0; i < tc.length; i++) {
       if (!tc[i].getAttribute("data-orig")) tc[i].setAttribute("data-orig", tc[i].getAttribute("content"));
-      tc[i].setAttribute("content", k === "halloween" ? "#0E0620" : k === "christmas" ? "#061224" : k === "glass" ? (gm === "light" ? "#F1EDFC" : "#170B36") : tc[i].getAttribute("data-orig"));
+      tc[i].setAttribute("content", k === "halloween" ? "#0E0620" : k === "christmas" ? "#061224" : k === "newyear" ? "#05061A" : k === "cny" ? "#3D0508" : k === "glass" ? (gm === "light" ? "#F1EDFC" : "#170B36") : tc[i].getAttribute("data-orig"));
     }
   }
-  try { applySkin(localStorage.getItem("tt_skin")); } catch (e) { applySkin("normal"); }
+  applySkin(effSkin().v);
 
   // ---------------- เครื่องมือ ----------------
   function esc(s) {
@@ -156,13 +171,20 @@
       var d2 = parseDate(x && x.d);
       return d2 ? { name: x.n || "วันสำคัญ", date: d2, type: x.t || "other" } : null;
     }).filter(Boolean);
+    var exams = (Array.isArray(o.exams) ? o.exams : []).map(function (x) {
+      var d3 = parseDate(x && x.d), s3 = parseTime(x && x.s), e3 = parseTime(x && x.e);
+      if (!d3 || s3 == null) return null;
+      if (e3 == null) e3 = s3 + 60;
+      var nm = String(x.n || ""), cd = String(x.c || "");
+      return { date: d3, start: s3, end: Math.max(e3, s3 + 5), name: nm, code: cd, room: String(x.r || ""), note: String(x.x || ""), title: nm || cd || "สอบ" };
+    }).filter(Boolean).sort(function (a, b) { return a.date - b.date || a.start - b.start; });
     var motd = o.motd && o.motd.text && parseDate(o.motd.s) && parseDate(o.motd.e) ? { text: o.motd.text, start: parseDate(o.motd.s), end: parseDate(o.motd.e) } : null;
     function str(k) { return (o[k] && String(o[k]).trim()) || d[k]; }
     return {
       school: str("school"), level: str("level"), room: str("room"), year: str("year"), term: str("term"),
       termStart: parseDate(o.termStart) || parseDate(d.termStart),
       termEnd: parseDate(o.termEnd) || parseDate(d.termEnd),
-      periods: periods, cells: cells, holidays: hol, special: special, prep: prep, events: events, motd: motd
+      periods: periods, cells: cells, holidays: hol, special: special, prep: prep, events: events, exams: exams, motd: motd
     };
   }
 
@@ -250,6 +272,7 @@
     });
     return out;
   }
+  function examsOn(d) { return (S.cfg.exams || []).filter(function (x) { return sameDay(x.date, d); }); }
   function eventsOn(d) { return S.cfg.events.filter(function (e) { return sameDay(e.date, d); }); }
   function motdOn(d) { var m = S.cfg.motd; return m && d >= dayStart(m.start) && d <= dayStart(m.end) ? m.text : null; }
   var EV_ICON = { exam: "📝", sport: "🏅", trip: "🚌", party: "🎉", holiday: "🏖️", term: "🎒", other: "📌" };
@@ -414,6 +437,18 @@
       tag = "ปิดภาคเรียน"; title = "ยังไม่มีตารางเรียนเทอมถัดไป"; sub = "รอแอดมินอัปเดตวันเปิดเทอม";
     }
 
+    // ตารางสอบวันนี้มาก่อนตารางเรียน
+    var exNow = examsOn(today).filter(function (x) { return m < x.end; })[0];
+    if (exNow && (!cur || cur.lunch || m >= exNow.start || exNow.start <= cur.end)) {
+      var ong = m >= exNow.start;
+      tag = ong ? "📝 กำลังสอบ" : "📝 สอบถัดไป"; title = exNow.title;
+      sub = [exNow.room ? "ห้องสอบ " + exNow.room : "", exNow.note].filter(Boolean).join(" · ");
+      when = ong ? hm(exNow.start) + "–" + hm(exNow.end) + " น." : "เริ่ม " + hm(exNow.start) + " · อีก " + duration(exNow.start - m);
+      prog = ong ? (m - exNow.start) / (exNow.end - exNow.start) : -1;
+      leftTxt = ong ? "เหลือ " + duration(exNow.end - m) : "";
+      target = null;
+    }
+
     var newest = S.posts.reduce(function (a, p) { return Math.max(a, p.id); }, 0);
     var unread = newest > lastSeen();
     var h = '<div class="row top"><div class="grow"><div class="title">ตารางเรียน</div>' +
@@ -451,8 +486,28 @@
       var pl = prepList(nx.date);
       if (pl.length) saySub = "🎒 พรุ่งนี้เตรียม: " + pl.map(function (x) { return x.item; }).join(", ");
     }
+    // วันสำคัญ: น้องติ๊กอวยพร (ตอนไม่ได้เรียน)
+    var spDay = window.Festival ? window.Festival.special(today) : null;
+    if (spDay && (mood === "morning" || mood === "bye" || (mood === "sleep" && now.getHours() >= 7 && now.getHours() <= 20))) {
+      if (mood === "sleep") mood = "morning";
+      if (!saySub) saySub = say;
+      say = window.Festival.SPECIAL[spDay].greet;
+    }
+    var fg = window.Festival ? window.Festival.greetFor(today) : null;
+    if (fg && (fg.kind === "newyear" || fg.kind === "cny") && (mood === "morning" || mood === "bye" || (mood === "sleep" && now.getHours() >= 7 && now.getHours() <= 20))) {
+      if (mood === "sleep") mood = "morning";
+      if (!saySub) saySub = say;
+      say = fg.kind === "newyear" ? "สวัสดีปีใหม่ " + today.getFullYear() + "! 🎆" : "ซินเจียยู่อี่ ซินนี้ฮวดใช้! 🧧";
+    }
+    var nyEve = today.getMonth() === 11 && today.getDate() === 31;
+    if (nyEve && (mood === "bye" || mood === "sleep" || mood === "morning")) { if (mood === "sleep") mood = "morning"; say = "คืนนี้ข้ามปีแล้ว! นับถอยหลังด้วยกันนะ 🎆"; }
     var md = motdOn(today);
     if (md) { if (!saySub) saySub = say; say = "📣 " + md; }
+    if (exNow) {
+      mood = "exam";
+      say = m >= exNow.start ? "ตั้งสติ ค่อยๆ ทำนะ ทำได้แน่นอน!" : "สอบ" + exNow.title + " สู้ๆ นะ! 📝";
+      saySub = exNow.title + " · " + hm(exNow.start) + "–" + hm(exNow.end) + " น." + (exNow.room ? " · ห้องสอบ " + exNow.room : "");
+    }
     if (Date.now() < tapUntil) say = tapPhrase;
     var heroPrep = target ? prepFor(target) : "";
 
@@ -460,6 +515,10 @@
     var spPill = spToday ? '<span class="pill warn-pill">⏱ ' + esc(spToday.name) + ' · ' + spToday.label + '</span>' : '';
     var swToday = off ? null : swapOn(today);
     if (swToday) spPill = '<span class="pill warn-pill">🔄 เรียนตามตารางวัน' + DAY_FULL[swToday.day] + '</span>' + spPill;
+    if (spDay) spPill += '<span class="pill">' + window.Festival.SPECIAL[spDay].pill + '</span>';
+    var cdHtml = nyEve ? '<div class="nycd"><span class="grow">🎆 นับถอยหลังสู่ปีใหม่ ' + (today.getFullYear() + 1) + '</span><b id="nycd">' + nyLeft() + '</b></div>' : '';
+    var who = { halloween: "👻 น้องติ๊กผีน้อย", christmas: "🎅 น้องติ๊กซานต้า", newyear: "🎉 น้องติ๊กปาร์ตี้ปีใหม่", cny: "🧧 น้องติ๊กชุดจีน" }[skinNow] || (spDay === "child" ? "🎈 น้องติ๊กวันเด็ก" : "น้องติ๊ก");
+    getMascot().special = spDay;
     var heroMascot = store("tt_hero") === "mascot";
     var tDate = target ? (cur && !cur.lunch ? today : nx ? nx.date : today) : null;
     var tStr = tDate ? tDate.getFullYear() + "-" + pad(tDate.getMonth() + 1) + "-" + pad(tDate.getDate()) : "";
@@ -469,10 +528,10 @@
       getMascot().setMood(mood);
       h += '<div class="hero" id="hero"><div class="row"><div class="grow soft small">' + DAY_FULL[dow(today)] + " " + dLong(today) + '</div></div>' +
         '<div class="tik"><div id="mascot-slot" class="mascot-slot"></div>' +
-        '<div class="grow"><span class="pill tik-name">' + (document.documentElement.getAttribute("data-skin") === "halloween" ? "👻 น้องติ๊กผีน้อย" : document.documentElement.getAttribute("data-skin") === "christmas" ? "🎅 น้องติ๊กซานต้า" : "น้องติ๊ก") + '</span>' +
+        '<div class="grow"><span class="pill tik-name">' + who + '</span>' +
         '<div class="bubble">' + esc(say) + '</div></div></div>' +
         (saySub ? '<div class="tik-info">' + esc(saySub) + '</div>' : '') +
-        (spPill ? '<div class="pills">' + spPill + '</div>' : '') + progHtml +
+        (spPill ? '<div class="pills">' + spPill + '</div>' : '') + progHtml + cdHtml +
         '<div class="hint">แตะเพื่อเล่นกับน้องติ๊ก · กดค้างเพื่อกลับไปดูวิชา</div></div>';
     } else {
       h += '<div class="hero" id="hero"' + (target ? ' data-go="#d/' + target.day + '/' + target.from + '/' + tStr + '"' : '') + '>' +
@@ -481,7 +540,7 @@
         '<div class="pills"><span class="pill">' + esc(tag) + '</span>' + spPill + '</div><h2 class="clamp2">' + esc(title) + '</h2>' +
         (sub ? '<div class="soft">' + esc(sub) + '</div>' : '') +
         (when ? '<div class="when">' + esc(when) + '</div>' : '') +
-        (heroPrep ? '<div class="hero-prep">🎒 ' + esc(heroPrep) + '</div>' : '') + progHtml +
+        (heroPrep ? '<div class="hero-prep">🎒 ' + esc(heroPrep) + '</div>' : '') + progHtml + cdHtml +
         (store("tt_hint") ? '' : '<div class="hint">กดค้างเพื่อดูน้องติ๊ก ✨</div>') + '</div>';
     }
 
@@ -520,9 +579,9 @@
     // แถบวัน
     var dates = weekDates();
     h += '<div class="chips">' + dates.map(function (d, i) {
-      var k = i + 1, o = dayOff(d), red = !o && specialOn(d), sw = !o && swapOn(d);
+      var k = i + 1, o = dayOff(d), red = !o && specialOn(d), sw = !o && swapOn(d), ex = examsOn(d).length > 0;
       return '<button class="chip' + (k === S.day ? " sel" : "") + (sameDay(d, today) ? " today" : "") + '" data-day="' + k + '">' +
-        '<div class="d">' + DAY_SHORT[k] + '</div><div class="n' + (o ? " off" : (red || sw) ? " red" : "") + '">' + (o ? "หยุด" : sw ? "ตาราง " + DAY_SHORT[sw.day] : red ? "ลดเวลา" : d.getDate()) + '</div></button>';
+        '<div class="d">' + DAY_SHORT[k] + '</div><div class="n' + (ex ? " red" : o ? " off" : (red || sw) ? " red" : "") + '">' + (ex ? "📝 สอบ" : o ? "หยุด" : sw ? "ตาราง " + DAY_SHORT[sw.day] : red ? "ลดเวลา" : d.getDate()) + '</div></button>';
     }).join("") + '</div>';
     h += '<div id="list">' + listHtml() + '</div>';
 
@@ -535,6 +594,39 @@
     if (slot) slot.appendChild(getMascot().canvas);
     bindSlider();
     bindHero();
+    startNyTimer(nyEve);
+  }
+
+  // ---------------- 31 ธ.ค.: นับถอยหลังทุกวินาที + คำอวยพรเต็มจอ ----------------
+  function nyLeft() {
+    var n = new Date(), mid = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1);
+    var s = Math.max(0, Math.floor((mid - n) / 1000));
+    return pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s / 60) % 60) + ":" + pad(s % 60);
+  }
+  var nyTimer = null;
+  function startNyTimer(on) {
+    clearInterval(nyTimer); nyTimer = null;
+    if (!on) return;
+    nyTimer = setInterval(function () {
+      var el = document.getElementById("nycd"), n = new Date();
+      if (n.getMonth() !== 11 || n.getDate() !== 31) {
+        clearInterval(nyTimer); nyTimer = null;
+        applySkin(effSkin().v);
+        showGreetIfNew(true);
+        if (!location.hash || location.hash === "#") renderHome();
+        return;
+      }
+      if (el) el.textContent = nyLeft();
+    }, 1000);
+  }
+  function showGreetIfNew(force) {
+    if (!window.Festival || !window.FestFX) return;
+    var g = window.Festival.greetFor(new Date());
+    if (!g) return;
+    var done = (store("tt_greeted") || "").split(",").filter(Boolean);
+    if (done.indexOf(g.key) >= 0 && !force) return;
+    if (done.indexOf(g.key) < 0) store("tt_greeted", done.slice(-20).concat([g.key]).join(","));
+    window.FestFX.showGreet(g);
   }
 
   // ---------------- น้องติ๊ก + กดค้าง ----------------
@@ -542,6 +634,8 @@
   var tapPhrase = "", tapUntil = 0;
   var SPOOKY = ["Trick or Treat! 🎃", "ขอขนมหน่อยน้า~ 🍬", "บู้ววว~ ตกใจไหม 👻", "ไม่ให้ขนม หลอกนะ! 😈", "ชุดผีน่ารักไหม? 👻", "ถังขนมยังไม่เต็มเลย 🍭", "แฮปปี้ฮาโลวีน! 🦇", "ผีน้อยตั้งใจเรียนนะ 📚"];
   var XMAS = ["Merry Christmas! 🎄", "ปั้นตุ๊กตาหิมะกัน ⛄", "ระวังลูกหิมะ! ❄️", "โฮ่ โฮ่ โฮ่ 🎅", "ขอของขวัญได้ไหม 🎁", "หนาวจัง~ 🧣", "ตั้งใจเรียนนะ เดี๋ยวซานต้ามา!", "Happy New Year 2027! ✨"];
+  var NY = ["สวัสดีปีใหม่ 2027! 🎆", "ปู้นๆ~ 🎉", "ปีใหม่นี้ตั้งใจเรียนนะ 📚", "ขอให้ได้เกรด 4 ทุกวิชา! ✨", "นับถอยหลังกัน 3…2…1… 🥳", "ดูพลุสวยมั้ย 🎇", "ปีนี้ขอให้แข็งแรงนะ 💪", "แว่นดาวเท่มั้ย 😎"];
+  var CNYP = ["ซินเจียยู่อี่ ซินนี้ฮวดใช้! 🧧", "เฮง เฮง รวย รวย 💰", "ขออั่งเปาหน่อยน้า~ 🧧", "กงสี่ฟาไฉ่! 🏮", "ตุ้งแช่ ตุ้งแช่ 🦁", "ขอให้เรียนเก่ง เฮงๆ ตลอดปี ✨", "ส้มมงคลมาแล้ว 🍊", "ปีมะแมนี้ต้องปัง! 🐐"];
   var PHRASES = ["สู้ๆ นะ! 💪", "เก่งมากเลย!", "อย่าลืมดื่มน้ำนะ 💧", "ง่วงจัง~ 😪", "ติ๊กๆ ต็อกๆ ⏰", "วันนี้ก็สู้ต่อไป!", "ยิ้มหน่อย 😊", "เดี๋ยวเตือนให้เองนะ!", "จั๊กจี้! 🤭"];
   function getMascot() {
     if (!mascotObj) {
@@ -549,9 +643,11 @@
       // ลูกหิมะลอยออกจากมือน้องติ๊กไปแตกบนจอ
       mascotObj.onThrow = function () {
         var cv = mascotObj.canvas;
-        if (!window.SnowFX || !cv.isConnected) return;
+        if (!cv.isConnected) return;
         var r = cv.getBoundingClientRect();
-        window.SnowFX.splat(r.left + r.width * 0.75, r.top + r.height * 0.45);
+        if (skinNow === "christmas" && window.SnowFX) window.SnowFX.splat(r.left + r.width * 0.75, r.top + r.height * 0.45);
+        else if (skinNow === "newyear" && window.FestFX) window.FestFX.launch(r.left + r.width * 0.8, r.top + r.height * 0.35);
+        else if (skinNow === "cny" && window.FestFX) window.FestFX.angpao(r.left + r.width * 0.8, r.top + r.height * 0.35);
       };
     }
     return mascotObj;
@@ -585,9 +681,9 @@
       el.addEventListener("click", function () {
         if (suppressClick) return;
         getMascot().jump();
-        var sk = document.documentElement.getAttribute("data-skin");
-        if (sk === "christmas" && getMascot().throwNow) getMascot().throwNow();
-        var opts = (sk === "halloween" ? SPOOKY : sk === "christmas" ? XMAS : PHRASES).filter(function (p) { return p !== tapPhrase; });
+        var sk = skinNow, spd = window.Festival ? window.Festival.special(new Date()) : null;
+        if ((sk === "christmas" || sk === "newyear" || sk === "cny") && getMascot().throwNow) getMascot().throwNow();
+        var opts = (sk === "halloween" ? SPOOKY : sk === "christmas" ? XMAS : sk === "newyear" ? NY : sk === "cny" ? CNYP : spd ? window.Festival.SPECIAL[spd].phrases : PHRASES).filter(function (p) { return p !== tapPhrase; });
         tapPhrase = opts[Math.floor(Math.random() * opts.length)];
         tapUntil = Date.now() + 2600;
         renderHome();
@@ -626,6 +722,12 @@
     var h = '<div class="row list-head"><div class="grow b" style="font-size:18px">' + DAY_FULL[S.day] + " " + dShort(date) + '</div>';
     if (list.length) h += '<div class="small muted">' + list.filter(function (b) { return !b.lunch; }).length + " วิชา · " + hm(list[0].start) + "–" + hm(list[list.length - 1].end) + '</div>';
     h += '</div>';
+    var exs = examsOn(date);
+    if (exs.length) h += '<div class="banner examb"><div class="b">📝 ตารางสอบวัน' + DAY_FULL[dow(date)] + '</div>' + exs.map(function (x) {
+      var meta = [x.code, x.room ? "ห้องสอบ " + x.room : "", x.note].filter(Boolean).join(" · ");
+      return '<div class="ex-row"><div class="time"><div class="s">' + hm(x.start) + '</div><div class="e">' + hm(x.end) + '</div></div>' +
+        '<div class="grow"><div class="b">' + esc(x.title) + '</div>' + (meta ? '<div class="small muted">' + esc(meta) + '</div>' : '') + '</div></div>';
+    }).join("") + '</div>';
     if (off) h += '<div class="banner"><div class="b">วันหยุด · ' + esc(off) + '</div><div class="small muted">วันนี้จะไม่มีการแจ้งเตือน</div></div>';
     var swp = off ? null : swapOn(date);
     if (swp) h += '<div class="banner warnb"><div class="b">🔄 วัน' + DAY_FULL[dow(date)] + 'นี้เรียนตามตารางวัน' + DAY_FULL[swp.day] + '</div>' +
@@ -888,7 +990,8 @@
   }
 
   // ---------------- ตั้งค่า ----------------
-  var SKIN_NAME = { normal: "ปกติ", glass: "กระจกฝ้า", "glass-clear": "กระจกใส", "glass-blur": "กระจกเบลอ", halloween: "🎃 ฮาโลวีน 2026", christmas: "🎄 Christmas 2026" };
+  var SKIN_NAME = { normal: "ปกติ", glass: "กระจกฝ้า", "glass-clear": "กระจกใส", "glass-blur": "กระจกเบลอ" };
+  function skinName(k) { return SKIN_NAME[k] || (window.Festival ? window.Festival.themeName(k) : k); }
   /** เลือกโหมดของธีมกระจก */
   function pickGlassMode(cur) {
     var old = document.querySelector(".pick");
@@ -906,7 +1009,7 @@
       b.onclick = function () {
         el.remove();
         store("tt_gmode", b.getAttribute("data-v"));
-        applySkin(store("tt_skin"));
+        applySkin(effSkin().v);
         renderSettings();
       };
     });
@@ -917,8 +1020,10 @@
     ["glass", "กระจกฝ้า", "ขุ่นนุ่ม อ่านง่ายที่สุด"],
     ["glass-clear", "กระจกใส", "เห็นภาพด้านหลังชัด ขอบสะท้อนแสง"],
     ["glass-blur", "กระจกเบลอ", "เบลอกลางๆ โทนเข้มนุ่ม"],
-    ["halloween", "🎃 ฮาโลวีน 2026", "คืนพระจันทร์เต็มดวง น้องติ๊กแต่งชุดผี"],
-    ["christmas", "🎄 Christmas 2026", "หิมะตก น้องติ๊กปั้นตุ๊กตาหิมะ ปาลูกหิมะใส่จอ"]
+    ["halloween", "", "คืนพระจันทร์เต็มดวง น้องติ๊กแต่งชุดผี"],
+    ["christmas", "", "หิมะตก น้องติ๊กปั้นตุ๊กตาหิมะ ปาลูกหิมะใส่จอ"],
+    ["newyear", "", "พลุเต็มฟ้า น้องติ๊กใส่หมวกปาร์ตี้ เป่าแตร จุดไฟเย็น"],
+    ["cny", "", "แดงทองมงคล น้องติ๊กชุดจีน แจกอั่งเปา เชิดสิงโต"]
   ];
   /** หน้าต่างเลือกรูปแบบการตกแต่ง */
   function pickSkin(cur) {
@@ -929,7 +1034,7 @@
     el.innerHTML = '<div class="pick-card" role="dialog" aria-label="รูปแบบการตกแต่ง"><h3>รูปแบบการตกแต่ง</h3>' +
       SKIN_OPTS.map(function (o) {
         return '<button class="pick-opt' + (o[0] === cur ? " on" : "") + '" data-v="' + o[0] + '"><span class="radio"></span>' +
-          '<span class="grow"><span class="b">' + o[1] + '</span> — <span class="muted">' + o[2] + '</span></span></button>';
+          '<span class="grow"><span class="b">' + (o[1] || skinName(o[0])) + '</span> — <span class="muted">' + o[2] + '</span></span></button>';
       }).join("") +
       '<div class="small muted pick-note">เสียงแจ้งเตือนบน iPhone เป็นเสียงมาตรฐานของเครื่อง เปลี่ยนไม่ได้</div></div>';
     function close() { el.remove(); }
@@ -938,7 +1043,13 @@
       b.onclick = function () {
         var v = b.getAttribute("data-v");
         close();
-        if (v !== cur) { store("tt_skin", v); applySkin(v); renderSettings(); }
+        if (v !== cur) {
+          store("tt_skin", v);
+          // อยู่ในช่วงเทศกาลแต่เลือกธีมอื่น = ไม่เอาธีมเทศกาลนี้
+          var f = window.Festival ? window.Festival.current(new Date()) : null;
+          store("tt_autoskip", f && v !== f.mode ? f.key : "");
+          applySkin(effSkin().v); renderSettings();
+        }
       };
     });
     document.body.appendChild(el);
@@ -971,11 +1082,13 @@
     }
     var t = dayStart(new Date());
     var up = cfg.holidays.filter(function (x) { return x.end >= t; }).sort(function (a, b) { return a.start - b.start; });
-    var skin = SKINS.indexOf(store("tt_skin")) >= 0 ? store("tt_skin") : "normal";
+    var skin = skinNow || "normal", autoOn = store("tt_auto") !== "0";
     var gmNow = store("tt_gmode") === "light" ? "light" : "dark";
     h += '<div class="section">การตกแต่ง</div><div class="card"><button class="lrow" id="btn-skin"><div class="grow">รูปแบบ</div>' +
-      '<div class="val">' + SKIN_NAME[skin] + ' ›</div></button>' +
+      '<div class="val">' + skinName(skin) + (effSkin().auto ? " (เทศกาล)" : "") + ' ›</div></button>' +
       (skin.indexOf("glass") === 0 ? '<button class="lrow" id="btn-gmode"><div class="grow">โหมดกระจก</div><div class="val">' + (gmNow === "light" ? "สว่าง" : "มืด") + ' ›</div></button>' : '') +
+      '<div class="lrow"><div class="grow"><div>เปลี่ยนธีมตามเทศกาลอัตโนมัติ</div><div class="small muted">ฮาโลวีน · คริสต์มาส · ปีใหม่ · ตรุษจีน แล้วกลับเป็นธีมเดิมเมื่อหมดเทศกาล</div></div>' +
+      '<label class="switch"><input type="checkbox" id="sw-auto"' + (autoOn ? " checked" : "") + '><span></span></label></div>' +
       '</div>';
     h += '<div class="section">ข้อมูลจากแอดมิน</div><div class="card">' +
       '<button class="lrow" id="btn-sync"><div class="grow">อัปเดตข้อมูลตอนนี้</div><div class="val">' + (S.offline ? "ออฟไลน์" : "อัปเดต") + '</div></button>' +
@@ -1016,6 +1129,8 @@
     if (btl) btl.onclick = function () { testPush(10); };
     var bs = document.getElementById("btn-skin");
     if (bs) bs.onclick = function () { pickSkin(skin); };
+    var sa = document.getElementById("sw-auto");
+    if (sa) sa.onchange = function () { store("tt_auto", sa.checked ? "1" : "0"); store("tt_autoskip", ""); applySkin(effSkin().v); renderSettings(); };
     var bg = document.getElementById("btn-gmode");
     if (bg) bg.onclick = function () { pickGlassMode(gmNow); };
     document.getElementById("btn-sync").onclick = function () {
@@ -1154,8 +1269,14 @@
   sync().then(function () { render(); pingDevice(); });
 
   // รีเฟรชทุก 30 วินาที (เวลาคาบ) และดึงข้อมูลใหม่ทุกครั้งที่กลับมาเปิดแอป
-  setInterval(function () { if (!location.hash || location.hash === "#") renderHome(); }, 30000);
+  setInterval(function () {
+    var e = effSkin().v;
+    if (e !== skinNow) { applySkin(e); render(); return; } // ถึง/หมดเทศกาล
+    if (!location.hash || location.hash === "#") renderHome();
+  }, 30000);
+  setTimeout(function () { showGreetIfNew(false); }, 900);
   document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) { var e = effSkin().v; if (e !== skinNow) applySkin(e); setTimeout(function () { showGreetIfNew(false); }, 600); }
     if (!document.hidden) sync().then(function () { if (!document.getElementById("note")) render(); pingDevice(); });
   });
 

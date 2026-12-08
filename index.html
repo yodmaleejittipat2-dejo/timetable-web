@@ -397,6 +397,58 @@ select { appearance: none; -webkit-appearance: none; border-radius: 14px; paddin
   border: 1px solid rgba(255,190,120,.35);
   -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
 }
+
+/* ตารางสอบ + นับถอยหลังปีใหม่ */
+.banner.examb { background: var(--accent-soft); }
+.banner.examb > .b { color: var(--accent); }
+.banner.examb .ex-row .b { color: var(--text); }
+.ex-row { display: flex; align-items: flex-start; gap: 4px; padding-top: 8px; }
+.nycd { display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 14px; border-radius: 16px; background: rgba(255,255,255,.16); font-weight: 700; font-size: 13px; }
+.nycd b { font-size: 22px; color: #FDE68A; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+/* พื้นหลัง + เอฟเฟกต์เทศกาล (วาดด้วย canvas) */
+.festbg { position: fixed; left: 0; top: 0; width: 100vw; height: 100lvh; z-index: -1; pointer-events: none; }
+.festfx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 40; pointer-events: none; }
+/* ธีมปีใหม่ */
+:root[data-skin="newyear"] {
+  color-scheme: dark;
+  --bg: #05061A; --surface: rgba(36,26,85,.55); --surface2: rgba(255,255,255,.12); --text: #FFF8E7; --text2: #D4CCF0;
+  --line: rgba(253,230,138,.3); --accent: #FDD34D; --accent-soft: rgba(253,211,77,.22); --hero1: #2E1A78; --hero2: #C0267A;
+  --danger: #FFB3C1; --danger-soft: rgba(255,107,138,.26); --warn: #FDE68A; --warn-soft: rgba(251,191,36,.22);
+}
+/* ธีมตรุษจีน */
+:root[data-skin="cny"] {
+  color-scheme: dark;
+  --bg: #3D0508; --surface: rgba(58,5,8,.5); --surface2: rgba(255,255,255,.12); --text: #FFF6E0; --text2: #F6D2B0;
+  --line: rgba(251,191,36,.32); --accent: #FCD34D; --accent-soft: rgba(252,211,77,.22); --hero1: #9F1218; --hero2: #D9480F;
+  --danger: #FFD0C2; --danger-soft: rgba(255,255,255,.2); --warn: #FDE68A; --warn-soft: rgba(251,191,36,.22);
+}
+:root[data-skin="newyear"] body, :root[data-skin="cny"] body { background: transparent; }
+:root[data-skin="newyear"] { background-color: #05061A; }
+:root[data-skin="cny"] { background-color: #3D0508; }
+:root[data-skin="newyear"] .card, :root[data-skin="newyear"] .chip, :root[data-skin="newyear"] .cls,
+:root[data-skin="newyear"] .slide, :root[data-skin="newyear"] .tile, :root[data-skin="newyear"] .icon-btn,
+:root[data-skin="newyear"] .status, :root[data-skin="newyear"] textarea, :root[data-skin="newyear"] .banner,
+:root[data-skin="newyear"] .lunch, :root[data-skin="newyear"] .cd, :root[data-skin="newyear"] .re,
+:root[data-skin="cny"] .card, :root[data-skin="cny"] .chip, :root[data-skin="cny"] .cls,
+:root[data-skin="cny"] .slide, :root[data-skin="cny"] .tile, :root[data-skin="cny"] .icon-btn,
+:root[data-skin="cny"] .status, :root[data-skin="cny"] textarea, :root[data-skin="cny"] .banner,
+:root[data-skin="cny"] .lunch, :root[data-skin="cny"] .cd, :root[data-skin="cny"] .re {
+  -webkit-backdrop-filter: blur(14px) saturate(140%); backdrop-filter: blur(14px) saturate(140%);
+  background-image: linear-gradient(180deg, rgba(255,255,255,.1), rgba(255,255,255,0));
+}
+:root[data-skin="newyear"] .chip.sel, :root[data-skin="cny"] .chip.sel { background-color: var(--accent); }
+:root[data-skin="newyear"] .chip.sel, :root[data-skin="newyear"] .chip.sel .n, :root[data-skin="newyear"] .btn, :root[data-skin="newyear"] .accent-pill { color: #2A1450; }
+:root[data-skin="cny"] .chip.sel, :root[data-skin="cny"] .chip.sel .n, :root[data-skin="cny"] .btn, :root[data-skin="cny"] .accent-pill { color: #5A0A0A; }
+:root[data-skin="newyear"] .hero {
+  background: linear-gradient(135deg, rgba(46,26,120,.9), rgba(192,38,122,.85));
+  border: 1px solid rgba(253,230,138,.35);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
+:root[data-skin="cny"] .hero {
+  background: linear-gradient(135deg, rgba(159,18,24,.92), rgba(217,72,15,.86));
+  border: 1px solid rgba(251,191,36,.5);
+  -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+}
 </style>
 </head>
 <body>
