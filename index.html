@@ -452,6 +452,26 @@ select { appearance: none; -webkit-appearance: none; border-radius: 14px; paddin
   border: 1px solid rgba(251,191,36,.5);
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
+
+/* ถามน้องติ๊ก */
+.ask-btn { display: block; width: 100%; margin-top: 14px; padding: 10px; border-radius: 99px; background: rgba(255,255,255,.16); color: #fff; font-weight: 700; font-size: 14px; }
+.ask-btn:active { background: rgba(255,255,255,.26); }
+.ask-card { padding: 16px 14px 10px; }
+.ask-card h3 { margin: 2px 4px 10px; }
+.ask-head { display: flex; gap: 8px; align-items: flex-start; }
+.ask-tik { flex: none; width: 76px; height: 76px; }
+.ask-bubble { flex: 1; min-width: 0; background: var(--surface2); border-radius: 16px; padding: 10px 14px; font-size: 15px; line-height: 1.5; white-space: pre-line; max-height: 40vh; overflow: auto; user-select: text; -webkit-user-select: text; }
+.ask-chips { display: flex; gap: 6px; overflow-x: auto; margin: 12px -14px 0; padding: 0 14px 2px; scrollbar-width: none; }
+.ask-chips::-webkit-scrollbar { display: none; }
+.ask-chip { flex: none; white-space: nowrap; padding: 7px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+.ask-row { display: flex; gap: 8px; margin-top: 12px; }
+.ask-in { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); }
+.ask-mic { flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--accent); font-size: 20px; }
+.ask-mic.on { animation: askPulse 1s infinite; }
+@keyframes askPulse { 50% { transform: scale(1.12); } }
+.ask-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
+.ask-voice { font-size: 12px; color: var(--text2); padding: 6px 0; }
+.ask-close { font-weight: 700; color: var(--accent); padding: 8px 12px; }
 </style>
 </head>
 <body>

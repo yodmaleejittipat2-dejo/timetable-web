@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var C = window.TT_CONFIG || {};
-  var WEB_VERSION = "web-16";
+  var WEB_VERSION = "web-17";
   var app = document.getElementById("app");
   var SKINS = ["normal", "glass", "glass-clear", "glass-blur", "halloween", "christmas", "newyear", "cny"];
   /** ธีมที่ใช้จริง: ช่วงเทศกาลเปลี่ยนให้เอง (ปิดได้ในตั้งค่า) แล้วกลับเป็นธีมเดิมเมื่อหมดเทศกาล */
@@ -600,6 +600,7 @@
         '<div class="bubble">' + esc(say) + '</div></div></div>' +
         (saySub ? '<div class="tik-info">' + esc(saySub) + '</div>' : '') +
         (spPill ? '<div class="pills">' + spPill + '</div>' : '') + progHtml + cdHtml +
+        '<button class="ask-btn" id="ask-btn">💬 ถามน้องติ๊ก</button>' +
         '<div class="hint">แตะเพื่อเล่นกับน้องติ๊ก · กดค้างเพื่อกลับไปดูวิชา</div></div>';
     } else {
       h += '<div class="hero" id="hero"' + (target ? ' data-go="#d/' + target.day + '/' + target.from + '/' + tStr + '"' : '') + '>' +
@@ -705,6 +706,217 @@
   var NY = ["สวัสดีปีใหม่ 2027! 🎆", "ปู้นๆ~ 🎉", "ปีใหม่นี้ตั้งใจเรียนนะ 📚", "ขอให้ได้เกรด 4 ทุกวิชา! ✨", "นับถอยหลังกัน 3…2…1… 🥳", "ดูพลุสวยมั้ย 🎇", "ปีนี้ขอให้แข็งแรงนะ 💪", "แว่นดาวเท่มั้ย 😎"];
   var CNYP = ["ซินเจียยู่อี่ ซินนี้ฮวดใช้! 🧧", "เฮง เฮง รวย รวย 💰", "ขออั่งเปาหน่อยน้า~ 🧧", "กงสี่ฟาไฉ่! 🏮", "ตุ้งแช่ ตุ้งแช่ 🦁", "ขอให้เรียนเก่ง เฮงๆ ตลอดปี ✨", "ส้มมงคลมาแล้ว 🍊", "ปีมะแมนี้ต้องปัง! 🐐"];
   var PHRASES = ["สู้ๆ นะ! 💪", "เก่งมากเลย!", "อย่าลืมดื่มน้ำนะ 💧", "ง่วงจัง~ 😪", "ติ๊กๆ ต็อกๆ ⏰", "วันนี้ก็สู้ต่อไป!", "ยิ้มหน่อย 😊", "เดี๋ยวเตือนให้เองนะ!", "จั๊กจี้! 🤭"];
+  // ================= ถามน้องติ๊ก (เข้าใจคำถามในเครื่อง ไม่ส่งข้อความไปไหน) =================
+  var ASK_SUGG = ["วันนี้เรียนอะไร", "คาบต่อไปคืออะไร", "พรุ่งนี้ต้องเตรียมอะไร", "สอบวันไหนบ้าง", "วันนี้เลิกกี่โมง", "วันหยุดถัดไปคือวันไหน", "คณิตเรียนวันไหน"];
+  var ASK_DAYS = [[1, ["จันทร์"]], [2, ["อังคาร"]], [3, ["พุธ"]], [4, ["พฤหัส", "พฤ."]], [5, ["ศุกร์"]], [6, ["เสาร์"]], [7, ["อาทิตย์"]]];
+  var ASK_ALIAS = { "คณิต": ["คณิต"], "เลข": ["คณิต"], "วิทย์": ["วิทยา"], "วิทยา": ["วิทยา"], "อังกฤษ": ["อังกฤษ"], "อิ้ง": ["อังกฤษ"], "eng": ["อังกฤษ"],
+    "ไทย": ["ไทย"], "สังคม": ["สังคม"], "ประวัติ": ["ประวัติ"], "พละ": ["พลศึกษา", "สุขศึกษา", "พละ"], "สุขศึกษา": ["สุขศึกษา"],
+    "คอม": ["คอม", "วิทยาการคำนวณ", "เทคโนโลยี", "โค้ด"], "ศิลป": ["ศิลป"], "ดนตรี": ["ดนตรี"], "การงาน": ["การงาน"], "แนะแนว": ["แนะแนว"],
+    "ลูกเสือ": ["ลูกเสือ", "เนตรนารี"], "ชุมนุม": ["ชุมนุม"], "จีน": ["จีน"], "ญี่ปุ่น": ["ญี่ปุ่น"] };
+  function askHas(q) { for (var i = 1; i < arguments.length; i++) if (q.indexOf(arguments[i]) >= 0) return true; return false; }
+  function askLib() {
+    var out = {}, list = [];
+    S.cfg.cells.forEach(function (row) { row.forEach(function (x) {
+      if (!x || x.lunch) return;
+      var k = (x.code || x.name || "").trim().toLowerCase();
+      if (k && !out[k]) { out[k] = 1; list.push(x); }
+    }); });
+    return list;
+  }
+  function askDate(q, today) {
+    if (askHas(q, "มะรืน")) return addDays(today, 2);
+    if (askHas(q, "พรุ่งนี้", "พุ่งนี้", "พรุ้งนี้")) return addDays(today, 1);
+    if (askHas(q, "เมื่อวาน")) return addDays(today, -1);
+    if (askHas(q, "วันนี้")) return today;
+    var weekWord = askHas(q, "สัปดาห์หน้า", "อาทิตย์หน้า");
+    var otherDay = ASK_DAYS.slice(0, 6).some(function (x) { return x[1].some(function (n) { return q.indexOf(n) >= 0; }); });
+    if (weekWord && !otherDay) { var d0 = addDays(today, 1); while (dow(d0) !== 1) d0 = addDays(d0, 1); return d0; }
+    var nextWeek = askHas(q, "หน้า") && !askHas(q, "คาบหน้า", "วิชาหน้า");
+    for (var i = 0; i < ASK_DAYS.length; i++) {
+      if (ASK_DAYS[i][1].some(function (n) { return q.indexOf(n) >= 0; })) {
+        var d = today; while (dow(d) !== ASK_DAYS[i][0]) d = addDays(d, 1);
+        return nextWeek ? addDays(d, 7) : d;
+      }
+    }
+    return null;
+  }
+  function askSubject(q) {
+    var lib = askLib(), i;
+    for (i = 0; i < lib.length; i++) if (lib[i].name && q.indexOf(lib[i].name.toLowerCase()) >= 0) return lib[i];
+    for (i = 0; i < lib.length; i++) if (lib[i].code && q.indexOf(lib[i].code.toLowerCase()) >= 0) return lib[i];
+    for (var k in ASK_ALIAS) {
+      if (q.indexOf(k) < 0) continue;
+      var ws = ASK_ALIAS[k];
+      for (i = 0; i < lib.length; i++) if (ws.some(function (w) { return (lib[i].name || "").toLowerCase().indexOf(w) >= 0; })) return lib[i];
+    }
+    for (i = 0; i < lib.length; i++) { var n = (lib[i].name || "").toLowerCase().replace(/ /g, ""); if (n.length >= 4 && q.indexOf(n.slice(0, 4)) >= 0) return lib[i]; }
+    return null;
+  }
+  function askMatch(b, s) { return (s.code && (b.code || "").toLowerCase() === s.code.toLowerCase()) || (s.name && b.name === s.name); }
+  function askDay(d, today) {
+    if (sameDay(d, today)) return "วันนี้";
+    if (sameDay(d, addDays(today, 1))) return "พรุ่งนี้";
+    if (sameDay(d, addDays(today, -1))) return "เมื่อวาน";
+    return "วัน" + DAY_FULL[dow(d)] + "ที่ " + dShort(d) + " ";
+  }
+  function askClasses(d) { return blocksOn(d).filter(function (b) { return !b.lunch; }); }
+  function sname(s) { return s.name || s.code; }
+  function askAnswer(raw, now) {
+    now = now || new Date();
+    var q = String(raw || "").trim().toLowerCase().replace(/\?/g, "").replace(/ๆ/g, ""), today = dayStart(now), m = minsOf(now);
+    function A(t, mood) { return { text: t.replace(/ {2,}/g, " ").replace(/ \n/g, "\n").replace(/ :/g, ":"), mood: mood || "morning" }; }
+    if (!q) return A('ถามน้องติ๊กได้เลย เช่น "พรุ่งนี้เรียนอะไร" 😊');
+    if (askHas(q, "สวัสดี", "หวัดดี", "hello", "hi ")) return A("สวัสดีจ้า! น้องติ๊กเอง ถามเรื่องตารางเรียนได้เลยนะ 👋", "party");
+    if (askHas(q, "ขอบคุณ", "ขอบใจ", "thank")) return A("ยินดีเสมอเลย! ตั้งใจเรียนนะ 💜", "party");
+    if (askHas(q, "ชื่ออะไร", "เป็นใคร")) return A("น้องติ๊กเป็นผู้ช่วยตารางเรียนของ " + S.cfg.level + "/" + S.cfg.room + " จ้า 🤖💜");
+    if (askHas(q, "รัก")) return A("น้องติ๊กก็รักทุกคนเลย 💕", "party");
+    if (askHas(q, "เหนื่อย", "ง่วง", "เบื่อ")) return A("พักสายตาสักนิด ดื่มน้ำเยอะๆ นะ สู้ๆ! 💪");
+    if (askHas(q, "การบ้าน")) return A("น้องติ๊กยังไม่รู้เรื่องการบ้าน ลองดูในกิจกรรม หรือถามเพื่อนในห้องนะ 📚");
+    var date = askDate(q, today), subj = askSubject(q), i, d, off, bs, lines;
+    if (askHas(q, "สอบ")) {
+      var all = (S.cfg.exams || []).filter(function (x) { return x.date >= today; }).sort(function (a, b) { return a.date - b.date || a.start - b.start; });
+      if (subj) {
+        var ex = all.filter(function (x) { return (subj.code && (x.code || "").toLowerCase() === subj.code.toLowerCase()) || (subj.name && (x.name.indexOf(subj.name) >= 0 || (x.name && subj.name.indexOf(x.name) >= 0))); })[0];
+        if (!ex) return A("ยังไม่มีตารางสอบ" + sname(subj) + "ในแอปเลย 📝");
+        return A("สอบ" + ex.title + " " + askDay(ex.date, today) + " เวลา " + hm(ex.start) + "–" + hm(ex.end) + " น." + (ex.room ? " ห้องสอบ " + ex.room : "") + (ex.note ? " (" + ex.note + ")" : "") + " สู้ๆ นะ! 📝", "exam");
+      }
+      var list = date ? all.filter(function (x) { return sameDay(x.date, date); }) : all.slice(0, 4);
+      if (!list.length) return A(date ? askDay(date, today) + "ไม่มีสอบ เย้! 🎉" : "ตอนนี้ยังไม่มีตารางสอบในแอปเลย 🎉", "party");
+      lines = list.map(function (x) { return "• " + askDay(x.date, today) + " " + hm(x.start) + " " + x.title + (x.room ? " (ห้อง " + x.room + ")" : ""); }).join("\n");
+      return A((date ? askDay(date, today) + "มีสอบ" : "สอบที่ใกล้ที่สุด") + ":\n" + lines + "\nอ่านหนังสือด้วยนะ 📝", "exam");
+    }
+    if (askHas(q, "หยุด", "ไม่มีเรียน", "ได้หยุด")) {
+      if (date) {
+        off = dayOff(date);
+        return off ? A(askDay(date, today) + "หยุดจ้า · " + off + " 🎉", "party") : A(askDay(date, today) + "มีเรียนตามปกตินะ " + askClasses(date).length + " วิชา 📚");
+      }
+      d = addDays(today, 1);
+      for (i = 0; i < 200; i++) { off = dayOff(d); if (off && off !== "วันหยุดสุดสัปดาห์") return A("วันหยุดถัดไป: " + askDay(d, today) + " · " + off + " 🎉", "party"); d = addDays(d, 1); }
+      return A("ยังไม่เจอวันหยุดพิเศษเร็วๆ นี้ มีแต่เสาร์-อาทิตย์จ้า 😅");
+    }
+    if (askHas(q, "เตรียม", "เอาอะไร", "พกอะไร", "ต้องเอา", "อุปกรณ์", "ใส่ชุด", "ชุดอะไร")) {
+      d = date || (m > 16 * 60 ? addDays(today, 1) : today);
+      off = dayOff(d);
+      if (off) return A(askDay(d, today) + "ไม่มีเรียน (" + off + ") ไม่ต้องเตรียมอะไรจ้า 😴");
+      var prep = prepList(d), exs = examsOn(d);
+      if (!prep.length && !exs.length) return A(askDay(d, today) + "ไม่มีของพิเศษต้องเตรียม เอาสมุดกับเครื่องเขียนไปก็พอ ✏️");
+      lines = prep.map(function (p) { return "• " + p.title + ": " + p.item; }).concat(exs.map(function (x) { return "• 📝 สอบ" + x.title + " " + hm(x.start); })).join("\n");
+      return A(askDay(d, today) + "ต้องเตรียม:\n" + lines + " 🎒");
+    }
+    if (subj && askHas(q, "ครู", "อาจารย์", "ใครสอน")) return A(subj.teacher ? sname(subj) + " สอนโดย" + subj.teacher + " 👩‍🏫" : "ยังไม่มีชื่อครูของ" + sname(subj) + "ในแอปจ้า");
+    if (subj && askHas(q, "ห้อง", "ที่ไหน", "ตึก")) return A(subj.room ? sname(subj) + " เรียนที่ห้อง " + subj.room + " 🏫" : "ยังไม่มีห้องเรียนของ" + sname(subj) + "ในแอปจ้า");
+    if (subj && (!date || askHas(q, "วันไหน", "เมื่อไหร่", "ตอนไหน", "กี่โมง"))) {
+      var days = [];
+      for (var w = 1; w <= 5; w++) { var bb = blocks(w).filter(function (b) { return askMatch(b, subj); }); if (bb.length) days.push([w, bb]); }
+      if (!days.length) return A("ไม่เจอ" + sname(subj) + "ในตารางเรียนเลย 🤔");
+      lines = days.map(function (x) { return "• " + DAY_FULL[x[0]] + " " + x[1].map(function (b) { return hm(b.start) + "–" + hm(b.end); }).join(", "); }).join("\n");
+      var nextTxt = "";
+      for (i = 0; i < 30; i++) {
+        d = addDays(today, i);
+        if (dayOff(d)) continue;
+        var hit = blocksOn(d).filter(function (b) { return askMatch(b, subj) && (i > 0 || b.start > m); })[0];
+        if (hit) { nextTxt = "\nครั้งต่อไป: " + askDay(d, today) + " " + hm(hit.start) + " น."; break; }
+      }
+      return A(sname(subj) + " เรียน:\n" + lines + nextTxt + " 📖");
+    }
+    if (!date && askHas(q, "ตอนนี้", "คาบนี้", "ต่อไป", "คาบหน้า", "ถัดไป", "วิชาหน้า", "next")) {
+      var cur = current(now), nx = nextClass(now), wantNext = askHas(q, "ต่อไป", "คาบหน้า", "ถัดไป", "วิชาหน้า", "next");
+      if (!wantNext && cur && !cur.lunch) return A("ตอนนี้เรียน" + cur.title + " " + hm(cur.start) + "–" + hm(cur.end) + (cur.room ? " ห้อง " + cur.room : "") + " เหลืออีก " + duration(cur.end - m) + " ✏️", "study");
+      if (!nx) return A("ไม่มีคาบเรียนเร็วๆ นี้แล้ว พักผ่อนได้เลย 😴");
+      var b = nx.block, whenTxt = sameDay(nx.date, today) ? "อีก " + duration(b.start - m) : askDay(nx.date, today);
+      return A("คาบต่อไป: " + b.title + " " + hm(b.start) + "–" + hm(b.end) + " (" + whenTxt + ")" + (b.room ? " ห้อง " + b.room : "") + (b.teacher ? " · " + b.teacher : "") + " 📚");
+    }
+    if (askHas(q, "เลิก", "กลับบ้าน", "เข้าเรียน", "เข้ากี่โมง", "เริ่มเรียน", "กี่โมง")) {
+      d = date || today; off = dayOff(d);
+      if (off) return A(askDay(d, today) + "ไม่มีเรียน (" + off + ") 😴");
+      bs = askClasses(d);
+      if (!bs.length) return A(askDay(d, today) + "ไม่มีคาบเรียนจ้า");
+      return askHas(q, "เลิก", "กลับ") ? A(askDay(d, today) + "เลิกเรียน " + hm(bs[bs.length - 1].end) + " น. 🏠") : A(askDay(d, today) + "คาบแรกเริ่ม " + hm(bs[0].start) + " น. (" + bs[0].title + ") ⏰");
+    }
+    if (date || askHas(q, "เรียนอะไร", "วิชาอะไร", "ตาราง", "มีเรียน", "เรียนกี่วิชา")) {
+      d = date || today;
+      var note = "";
+      if (!date && (dayOff(d) || askClasses(d).every(function (b) { return b.end <= m; }))) {
+        for (i = 1; i < 60; i++) { var nd = addDays(today, i); if (!dayOff(nd)) { note = "วันนี้เรียนจบแล้ว · "; d = nd; break; } }
+      }
+      off = dayOff(d);
+      if (off) return A(askDay(d, today) + "ไม่มีเรียน · " + off + " 🎉", "party");
+      bs = askClasses(d);
+      if (!bs.length) return A(askDay(d, today) + "ไม่มีคาบเรียนจ้า");
+      var sw = swapOn(d);
+      lines = bs.map(function (b) { return "• " + hm(b.start) + " " + b.title + (b.room ? " · ห้อง " + b.room : ""); }).join("\n");
+      return A(note + askDay(d, today) + "เรียน " + bs.length + " วิชา" + (sw ? " (เรียนตามตารางวัน" + DAY_FULL[sw.day] + ")" : "") + ":\n" + lines, "study");
+    }
+    return A('อืม… น้องติ๊กยังไม่เข้าใจคำถามนี้ 🤔 ลองถามแบบนี้นะ:\n• พรุ่งนี้เรียนอะไร\n• คาบต่อไปคืออะไร\n• สอบวันไหนบ้าง');
+  }
+  window.__askAnswer = askAnswer; // ใช้ทดสอบ
+
+  // ---------------- น้องติ๊กพูดได้ ----------------
+  function voiceOn() { return store("tt_voice") !== "0"; }
+  function speakClean(t) {
+    return String(t).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, " ").replace(/•/g, " ")
+      .replace(/(\d{1,2}):(\d{2})/g, function (_, h, mm) { return +mm ? +h + " นาฬิกา " + (+mm) + " นาที" : +h + " นาฬิกา"; })
+      .replace(/–/g, " ถึง ").replace(/น\./g, "").replace(/\s+/g, " ").trim();
+  }
+  function speak(t) {
+    if (!voiceOn() || !window.speechSynthesis) return;
+    try {
+      speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(speakClean(t));
+      u.lang = "th-TH"; u.pitch = 1.35; u.rate = 1.05;
+      var v = speechSynthesis.getVoices().filter(function (x) { return /^th/i.test(x.lang); })[0];
+      if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function openAsk() {
+    var old = document.querySelector(".pick"); if (old) old.remove();
+    var el = document.createElement("div");
+    el.className = "pick";
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    el.innerHTML = '<div class="pick-card ask-card" role="dialog" aria-label="ถามน้องติ๊ก"><h3>💬 ถามน้องติ๊ก</h3>' +
+      '<div class="ask-head"><div class="ask-tik"></div><div class="ask-bubble">ถามน้องติ๊กได้เลย! เรื่องตารางเรียน สอบ วันหยุด หรือของที่ต้องเตรียม 💬</div></div>' +
+      '<div class="ask-chips">' + ASK_SUGG.map(function (s) { return '<button class="ask-chip">' + esc(s) + '</button>'; }).join("") + '</div>' +
+      '<form class="ask-row"><input class="ask-in" type="text" placeholder="พิมพ์คำถาม…" enterkeyhint="send" autocomplete="off">' +
+      (SR ? '<button type="button" class="ask-mic" aria-label="พูดถาม">🎤</button>' : '') + '</form>' +
+      '<div class="ask-foot"><button class="ask-voice"></button><button class="ask-close">ปิด</button></div></div>';
+    var tik = new Mascot(); tik.mood = "morning";
+    tik.canvas.style.width = "76px"; tik.canvas.style.height = "76px";
+    el.querySelector(".ask-tik").appendChild(tik.canvas);
+    var running = true;
+    (function loop(ts) { if (!running) return; tik.draw(ts); requestAnimationFrame(loop); })(performance.now());
+    var bubble = el.querySelector(".ask-bubble"), inp = el.querySelector(".ask-in"), vb = el.querySelector(".ask-voice");
+    function vtxt() { vb.textContent = voiceOn() ? "🔊 น้องติ๊กพูดออกเสียง: เปิด" : "🔇 น้องติ๊กพูดออกเสียง: ปิด"; }
+    vtxt();
+    vb.onclick = function () { store("tt_voice", voiceOn() ? "0" : "1"); if (!voiceOn() && window.speechSynthesis) speechSynthesis.cancel(); vtxt(); };
+    function ask(qs) {
+      var a = askAnswer(qs);
+      bubble.textContent = a.text;
+      tik.mood = a.mood; tik.moodStart = performance.now(); if (tik.jump) tik.jump();
+      inp.value = "";
+      speak(a.text);
+    }
+    Array.prototype.forEach.call(el.querySelectorAll(".ask-chip"), function (b) { b.onclick = function () { ask(b.textContent); }; });
+    el.querySelector(".ask-row").onsubmit = function (e) { e.preventDefault(); if (inp.value.trim()) ask(inp.value); };
+    var mic = el.querySelector(".ask-mic");
+    if (mic) mic.onclick = function () {
+      try {
+        if (window.speechSynthesis) speechSynthesis.cancel();
+        var r = new SR(); r.lang = "th-TH"; r.interimResults = false; r.maxAlternatives = 1;
+        mic.classList.add("on"); bubble.textContent = "น้องติ๊กกำลังฟัง… 👂";
+        r.onresult = function (ev) { var t = ev.results[0][0].transcript; inp.value = t; ask(t); };
+        r.onerror = function () { bubble.textContent = "ไม่ได้ยินเลย ลองพูดอีกครั้ง หรือพิมพ์ถามแทนนะ 🙉"; };
+        r.onend = function () { mic.classList.remove("on"); };
+        r.start();
+      } catch (e) { bubble.textContent = "เบราว์เซอร์นี้ฟังเสียงไม่ได้ พิมพ์ถามแทนนะ"; }
+    };
+    function close() { running = false; if (window.speechSynthesis) speechSynthesis.cancel(); el.remove(); }
+    el.querySelector(".ask-close").onclick = close;
+    el.onclick = function (e) { if (e.target === el) close(); };
+    document.body.appendChild(el);
+  }
+
   function getMascot() {
     if (!mascotObj) {
       mascotObj = window.Mascot ? new window.Mascot() : { canvas: document.createElement("div"), setMood: function () {}, jump: function () {}, throwNow: function () {} };
@@ -745,6 +957,11 @@
     });
     ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) { el.addEventListener(ev, cancel); });
     el.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    var ab = document.getElementById("ask-btn");
+    if (ab) {
+      ab.addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+      ab.addEventListener("click", function (e) { e.stopPropagation(); openAsk(); });
+    }
     if (store("tt_hero") === "mascot") {
       el.addEventListener("click", function () {
         if (suppressClick) return;
@@ -754,6 +971,7 @@
         var opts = (sk === "halloween" ? SPOOKY : sk === "christmas" ? XMAS : sk === "newyear" ? NY : sk === "cny" ? CNYP : spd ? window.Festival.SPECIAL[spd].phrases : PHRASES).filter(function (p) { return p !== tapPhrase; });
         tapPhrase = opts[Math.floor(Math.random() * opts.length)];
         tapUntil = Date.now() + 2600;
+        speak(tapPhrase);
         renderHome();
         setTimeout(function () { if (!location.hash || location.hash === "#") renderHome(); }, 2700);
       });
