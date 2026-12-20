@@ -453,25 +453,50 @@ select { appearance: none; -webkit-appearance: none; border-radius: 14px; paddin
   -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
 }
 
-/* ถามน้องติ๊ก */
-.ask-btn { display: block; width: 100%; margin-top: 14px; padding: 10px; border-radius: 99px; background: rgba(255,255,255,.16); color: #fff; font-weight: 700; font-size: 14px; }
-.ask-btn:active { background: rgba(255,255,255,.26); }
-.ask-card { padding: 16px 14px 10px; }
-.ask-card h3 { margin: 2px 4px 10px; }
-.ask-head { display: flex; gap: 8px; align-items: flex-start; }
-.ask-tik { flex: none; width: 76px; height: 76px; }
-.ask-bubble { flex: 1; min-width: 0; background: var(--surface2); border-radius: 16px; padding: 10px 14px; font-size: 15px; line-height: 1.5; white-space: pre-line; max-height: 40vh; overflow: auto; user-select: text; -webkit-user-select: text; }
-.ask-chips { display: flex; gap: 6px; overflow-x: auto; margin: 12px -14px 0; padding: 0 14px 2px; scrollbar-width: none; }
-.ask-chips::-webkit-scrollbar { display: none; }
-.ask-chip { flex: none; white-space: nowrap; padding: 7px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
-.ask-row { display: flex; gap: 8px; margin-top: 12px; }
-.ask-in { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 10px 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); }
-.ask-mic { flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--accent); font-size: 20px; }
-.ask-mic.on { animation: askPulse 1s infinite; }
-@keyframes askPulse { 50% { transform: scale(1.12); } }
-.ask-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 10px; }
-.ask-voice { font-size: 12px; color: var(--text2); padding: 6px 0; }
-.ask-close { font-weight: 700; color: var(--accent); padding: 8px 12px; }
+
+/* ตารางสอบรวม + ตารางอ่านหนังสือ */
+.exam-pin { display: block; width: 100%; text-align: left; background: var(--accent); color: #fff; border-radius: 22px; padding: 16px 18px; margin: 4px 0 14px; box-shadow: 0 10px 28px rgba(91,76,240,.28); }
+.exam-pin .ep-t { font-size: 18px; font-weight: 700; margin: 4px 0; line-height: 1.35; }
+.exam-pin .ep-next { margin-top: 10px; background: rgba(255,255,255,.16); border-radius: 12px; padding: 8px 12px; }
+.ex-chips { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px 12px; padding: 0 16px 2px; scrollbar-width: none; }
+.ex-chips::-webkit-scrollbar { display: none; }
+.ex-chip { flex: none; white-space: nowrap; padding: 8px 14px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 14px; }
+.ex-chip.on { background: var(--accent); color: #fff; }
+.ex-info { display: flex; align-items: center; gap: 10px; padding: 14px 16px; margin-bottom: 4px; }
+.ex-info .pill { flex: none; }
+.study-now { background: var(--accent); color: #fff; border-radius: 20px; padding: 16px 18px; margin-bottom: 12px; }
+.study-now .sn-t { font-size: 22px; font-weight: 700; margin: 4px 0; overflow-wrap: anywhere; }
+.st-btns { display: flex; gap: 8px; margin-bottom: 12px; }
+.st-btns .btn { flex: 1; padding: 14px 8px; }
+.form-card { max-height: 88vh; display: flex; flex-direction: column; padding: 18px 16px 12px; }
+.form-card h3 { margin: 2px 2px 8px; }
+.fbody { overflow-y: auto; padding: 0 2px; }
+.flabel { display: block; font-size: 13px; font-weight: 700; color: var(--text2); margin: 14px 0 6px; }
+.fin { width: 100%; box-sizing: border-box; font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface2); color: var(--text); }
+.fin[hidden], .frow[hidden] { display: none; }
+.frow { display: flex; gap: 8px; align-items: center; }
+.frow .fin { flex: 1; min-width: 0; }
+.fchips { display: flex; gap: 6px; overflow-x: auto; margin-top: 8px; scrollbar-width: none; }
+.fchips::-webkit-scrollbar { display: none; }
+.fchip { flex: none; white-space: nowrap; padding: 7px 12px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+.fseg { flex: 1; padding: 9px 6px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); font-weight: 700; font-size: 13px; }
+.fseg.on { background: var(--accent); color: #fff; }
+.wdays { margin-top: 8px; gap: 4px; }
+.wd { flex: 1; padding: 9px 0; border-radius: 99px; background: var(--surface2); color: var(--text2); font-weight: 700; font-size: 13px; }
+.wd.on { background: var(--accent); color: #fff; }
+.gsubj { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.gsubj .fseg { text-align: center; line-height: 1.3; }
+.gprev { white-space: pre-line; background: var(--surface2); border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.6; }
+.fbtns { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+.fbtns button { font-weight: 700; padding: 10px 14px; border-radius: 12px; }
+.fok { background: var(--accent); color: #fff; }
+.fcancel { color: var(--text2); }
+.fdel { color: var(--danger); }
+
+:root[data-skin="glass"] .exam-pin, :root[data-skin="glass"] .study-now, :root[data-skin="glass"] .ex-chip.on, :root[data-skin="glass"] .fseg.on, :root[data-skin="glass"] .wd.on, :root[data-skin="glass"] .fok { color: #1D1B2C; }
+:root[data-skin="glass"][data-gmode="light"] .exam-pin, :root[data-skin="glass"][data-gmode="light"] .study-now, :root[data-skin="glass"][data-gmode="light"] .ex-chip.on, :root[data-skin="glass"][data-gmode="light"] .fseg.on, :root[data-skin="glass"][data-gmode="light"] .wd.on, :root[data-skin="glass"][data-gmode="light"] .fok { color: #fff; }
+:root[data-skin="newyear"] .exam-pin, :root[data-skin="newyear"] .study-now, :root[data-skin="newyear"] .ex-chip.on, :root[data-skin="newyear"] .fseg.on, :root[data-skin="newyear"] .wd.on, :root[data-skin="newyear"] .fok { color: #2A1450; }
+:root[data-skin="cny"] .exam-pin, :root[data-skin="cny"] .study-now, :root[data-skin="cny"] .ex-chip.on, :root[data-skin="cny"] .fseg.on, :root[data-skin="cny"] .wd.on, :root[data-skin="cny"] .fok { color: #5A0A0A; }
 </style>
 </head>
 <body>
