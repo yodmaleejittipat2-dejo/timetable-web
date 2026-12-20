@@ -673,12 +673,12 @@
     }
 
     // สไลด์กิจกรรม
-    var posts = S.posts.slice(0, 10);
-    if (posts.length) {
-      h += '<div class="row" style="margin:18px 4px 10px"><div class="b" style="font-size:18px">กิจกรรม</div>' +
+    var posts = S.posts.slice(0, 10), exSlide = examSlideHtml();
+    if (posts.length || exSlide) {
+      h += '<div class="row" style="margin:18px 4px 10px"><div class="b" style="font-size:18px">ประกาศ · กิจกรรม</div>' +
         (unread ? '<span class="pill red-pill">ใหม่</span>' : '') + '<div class="grow"></div>' +
         '<button class="b" style="color:var(--accent)" data-go="#feed">ดูทั้งหมด ›</button></div>';
-      h += '<div class="slider" id="slider">' + posts.map(function (p) {
+      h += '<div class="slider" id="slider">' + exSlide + posts.map(function (p) {
         var t = postTime(p);
         var meta = (t ? relative(t) + " · " + hm(minsOf(t)) + " น." : "") + (p.media_type === "video" ? "  ·  แตะเพื่อเล่นวิดีโอ" : "");
         return '<div class="slide" data-post="' + p.id + '">' +
@@ -686,7 +686,8 @@
           '<div class="cap" data-go="#feed">' + (p.media_url && p.body ? '<div class="b clamp2">' + esc(p.body) + '</div>' : '') +
           '<div class="small muted ellipsis">' + esc(meta) + '</div></div></div>';
       }).join("") + '</div>';
-      if (posts.length > 1) h += '<div class="dots" id="dots">' + posts.map(function (_, i) { return '<i class="' + (i === 0 ? "on" : "") + '"></i>'; }).join("") + '</div>';
+      var nSl = posts.length + (exSlide ? 1 : 0);
+      if (nSl > 1) h += '<div class="dots" id="dots">' + new Array(nSl).join(",").split(",").map(function (_, i) { return '<i class="' + (i === 0 ? "on" : "") + '"></i>'; }).join("") + '</div>';
     }
 
     // แถบวัน
@@ -1030,41 +1031,95 @@
     while (i < idx.length) { var j = i; while (j + 1 < idx.length && idx[j + 1] === idx[j] + 1) j++; parts.push(j > i ? t.classes[idx[i]] + "–" + t.classes[idx[j]] : t.classes[idx[i]]); i = j + 1; }
     return "ม." + parts.join(", ");
   }
+  function examActive() {
+    var t = S.cfg.examTable;
+    return !!(t && t.show && t.items.length && t.items[t.items.length - 1].date >= dayStart(new Date()));
+  }
+  function examSlideHtml() {
+    if (!examActive()) return "";
+    var t = S.cfg.examTable, dates = [], seen = {};
+    t.items.forEach(function (x) { var k = x.date.toDateString(); if (!seen[k]) { seen[k] = 1; dates.push(x.date); } });
+    var now = new Date(), today = dayStart(now), m = minsOf(now), cls = myClass();
+    var nx = tableFor(cls).filter(function (x) { return x.date > today || (sameDay(x.date, today) && x.end > m); })[0];
+    var line = nx ? ((sameDay(nx.date, today) && m >= nx.start) ? "กำลังสอบ: " : "ถัดไป: ") + nx.title + " · " + (sameDay(nx.date, today) ? "วันนี้" : dWeekShort(nx.date)) + " " + hm(nx.start) + " น." : "";
+    return '<div class="slide exam-slide" data-go="#exams"><span class="pill es-pill">📌 ประกาศ · ใหม่</span>' +
+      '<div class="es-t">📝 ' + esc(t.title) + '</div>' +
+      '<div class="es-d">' + dates.map(function (d) { return DAY_FULL[dow(d)] + " " + dShort(d); }).join(" · ") + '</div>' +
+      (line ? '<div class="es-n">' + esc(line) + '</div>' : '') +
+      '<span class="es-btn">ดูตารางสอบ ›</span></div>';
+  }
+  var exDate = null;
+  /** หน้าตารางสอบ (หน้าตาแบบหน้าตารางเรียน) */
   function renderExams() {
     var t = S.cfg.examTable;
-    var h = '<div class="row sub-top"><button class="icon-btn" data-go="#feed">' + IC.back + '</button><div class="t" style="margin-left:4px">📝 ตารางสอบ</div></div>';
-    if (!t) { app.innerHTML = '<div class="fade">' + h + '<div class="center muted" style="padding:40px 0">ยังไม่มีตารางสอบ</div></div>'; return; }
+    if (!t) {
+      app.innerHTML = '<div class="fade"><div class="row sub-top"><button class="icon-btn" data-back>' + IC.back + '</button><div class="t" style="margin-left:4px">ตารางสอบ</div></div><div class="center muted" style="padding:40px 0">ยังไม่มีตารางสอบ</div></div>';
+      return;
+    }
     if (!exView || t.classes.indexOf(exView) < 0) exView = t.classes.indexOf(myClass()) >= 0 ? myClass() : t.classes[0];
-    var mine = myClass();
-    h += '<div class="b" style="font-size:16px;margin:0 2px 10px">' + esc(t.title) + '</div>';
+    var mine = myClass(), list = tableFor(exView), now = new Date(), today = dayStart(now), m = minsOf(now);
+    var room = t.rooms[exView] || "", seat = t.seats[exView] || "";
+    var h = '<div class="row top"><button class="icon-btn" data-back aria-label="กลับ">' + IC.back + '</button><div class="grow" style="margin-left:12px"><div class="title">ตารางสอบ</div>' +
+      '<div class="muted small subtitle">' + esc([clsName(exView), room ? "ห้องสอบ " + room : "", seat ? "เลขที่ " + seat : ""].filter(Boolean).join(" · ")) + '</div></div></div>' +
+      '<div class="small muted" style="margin:-8px 4px 14px">' + esc(t.title) + '</div>';
+    // การ์ดหลัก
+    var cur = list.filter(function (x) { return sameDay(x.date, today) && m >= x.start && m < x.end; })[0];
+    var nx = list.filter(function (x) { return x.date > today || (sameDay(x.date, today) && x.start > m); })[0];
+    var x0 = cur || nx;
+    h += '<div class="hero ex-hero"><div class="soft small">' + DAY_FULL[dow(today)] + " " + dLong(today) + '</div>';
+    if (!x0) {
+      h += '<div class="pills"><span class="pill">' + (list.length ? "สอบครบทุกวิชาแล้ว 🎉" : "ไม่มีวิชาสอบ") + '</span></div><h2 class="clamp2">' + (list.length ? "เก่งมาก! พักผ่อนได้เลย" : clsName(exView) + " ไม่มีสอบในตารางนี้") + '</h2>';
+    } else {
+      var wt = cur ? hm(x0.start) + "–" + hm(x0.end) + " น."
+        : sameDay(x0.date, today) ? "วันนี้ " + hm(x0.start) + " น. · อีก " + duration(x0.start - m)
+        : sameDay(x0.date, addDays(today, 1)) ? "พรุ่งนี้ " + hm(x0.start) + "–" + hm(x0.end) + " น."
+        : DAY_FULL[dow(x0.date)] + " " + dShort(x0.date) + " · " + hm(x0.start) + " น.";
+      h += '<div class="pills"><span class="pill">' + (cur ? "📝 กำลังสอบ" : "📝 สอบถัดไป") + '</span></div>' +
+        '<h2 class="clamp2">' + esc(x0.title) + '</h2>' +
+        '<div class="soft">' + esc([x0.code, (x0.end - x0.start) + " นาที", room ? "ห้องสอบ " + room : "", x0.note].filter(Boolean).join(" · ")) + '</div>' +
+        '<div class="when">' + wt + '</div>';
+      if (cur) {
+        var pg = Math.max(0.02, Math.min(1, (m - cur.start) / (cur.end - cur.start)));
+        h += '<div class="prog"><div class="bar"><i style="width:' + (pg * 100).toFixed(1) + '%"></i></div><span class="left">เหลือ ' + duration(cur.end - m) + '</span></div>';
+      }
+    }
+    h += '</div>';
+    // เลือกห้อง
+    h += '<div class="row" style="margin:18px 4px 10px"><div class="b grow" style="font-size:18px">ห้อง</div>' +
+      (exView === mine ? '<span class="pill soft-pill">🔔 แจ้งเตือนห้องนี้</span>' : '<button class="pill accent-pill" data-exmine="' + esc(exView) + '">🔔 ใช้ห้องนี้แจ้งเตือน</button>') + '</div>';
     h += '<div class="ex-chips" id="exchips">' + t.classes.map(function (c) {
       return '<button class="ex-chip' + (c === exView ? " on" : "") + '" data-excls="' + esc(c) + '">' + (c === mine ? "★ " : "") + clsName(c) + '</button>';
     }).join("") + '</div>';
-    var room = t.rooms[exView] || "", seat = t.seats[exView] || "";
-    h += '<div class="card ex-info"><div class="grow"><div class="b" style="font-size:18px">' + clsName(exView) + '</div>' +
-      '<div class="small muted">' + esc([room ? "ห้องสอบ " + room : "", seat ? "เลขที่ " + seat : ""].filter(Boolean).join(" · ") || "ยังไม่ได้ใส่ห้องสอบ") + '</div></div>' +
-      (exView === mine ? '<span class="pill soft-pill">🔔 แจ้งเตือนห้องนี้</span>' : '<button class="pill accent-pill" data-exmine="' + esc(exView) + '">🔔 ใช้ห้องนี้</button>') + '</div>';
-    var list = tableFor(exView), now = new Date(), today = dayStart(now), m = minsOf(now);
-    if (!list.length) h += '<div class="center muted" style="padding:30px 0">' + clsName(exView) + ' ไม่มีวิชาสอบในตารางนี้</div>';
-    var nx = list.filter(function (x) { return x.date > today || (sameDay(x.date, today) && x.end > m); })[0];
-    var last = "";
-    list.forEach(function (x) {
-      var k = x.date.toDateString();
-      if (k !== last) {
-        last = k;
-        var tg = sameDay(x.date, today) ? " · วันนี้" : sameDay(x.date, addDays(today, 1)) ? " · พรุ่งนี้" : "";
-        h += '<div class="section">' + DAY_FULL[dow(x.date)] + " " + dShort(x.date) + tg + '</div>';
+    // แถบวันสอบ
+    var dates = [], seen = {};
+    t.items.forEach(function (x) { var k = x.date.toDateString(); if (!seen[k]) { seen[k] = 1; dates.push(x.date); } });
+    if (!exDate || !dates.some(function (d) { return sameDay(d, exDate); })) exDate = dates.filter(function (d) { return d >= today; })[0] || dates[dates.length - 1];
+    h += '<div class="chips" style="grid-template-columns:repeat(' + Math.min(5, Math.max(dates.length, 2)) + ',1fr)">' + dates.map(function (d) {
+      var has = list.some(function (x) { return sameDay(x.date, d); });
+      return '<button class="chip' + (sameDay(d, exDate) ? " sel" : "") + (sameDay(d, today) ? " today" : "") + '" data-exdate="' + isoDate(d) + '">' +
+        '<div class="d">' + DAY_SHORT[dow(d)] + '</div><div class="n">' + d.getDate() + " " + MON_S[d.getMonth()] + (has ? "" : " · ไม่สอบ") + '</div></button>';
+    }).join("") + '</div>';
+    // รายการสอบ
+    var dl = list.filter(function (x) { return sameDay(x.date, exDate); });
+    h += '<div class="row" style="margin:14px 4px 10px"><div class="b grow" style="font-size:18px">' + DAY_FULL[dow(exDate)] + " " + dShort(exDate) + '</div>' +
+      (dl.length ? '<span class="small muted">' + dl.length + " วิชา · " + hm(dl[0].start) + "–" + hm(Math.max.apply(null, dl.map(function (x) { return x.end; }))) + '</span>' : '') + '</div>';
+    if (!dl.length) h += '<div class="center muted" style="padding:24px 0">' + clsName(exView) + ' ไม่มีสอบวันนี้</div>';
+    var lunch = false;
+    dl.forEach(function (x, i) {
+      if (!lunch && i > 0 && x.start >= 12 * 60 && dl[i - 1].end <= 13 * 60) {
+        lunch = true;
+        h += '<div class="lunch"><div class="time"><div class="s">12:00</div><div class="e">13:00</div></div><div style="margin-left:16px">พักกลางวัน</div></div>';
       }
-      var ong = sameDay(x.date, today) && m >= x.start && m < x.end;
-      var done = x.date < today || (sameDay(x.date, today) && m >= x.end);
-      var meta = [x.code, (x.end - x.start) + " นาที", x.note].filter(Boolean).join(" · ");
+      var ong = sameDay(exDate, today) && m >= x.start && m < x.end;
+      var done = exDate < today || (sameDay(exDate, today) && m >= x.end);
       h += '<div class="cls' + (ong ? " now" : "") + (done ? " past" : "") + '">' +
         '<div class="time"><div class="s">' + hm(x.start) + '</div><div class="e">' + hm(x.end) + '</div></div>' +
         '<div class="vbar" style="background:' + color(x.code) + '"></div>' +
-        '<div class="grow"><div class="b clamp2 cls-title">' + esc(x.title) + '</div><div class="small muted meta">' + esc(meta) + '</div></div>' +
+        '<div class="grow"><div class="b clamp2 cls-title">' + esc(x.title) + '</div><div class="small muted meta">' + esc([x.code, (x.end - x.start) + " นาที", room ? "ห้องสอบ " + room : ""].filter(Boolean).join(" · ")) + '</div>' +
+        (x.note ? '<div class="small b" style="color:var(--accent)">📝 ' + esc(x.note) + '</div>' : '') + '</div>' +
         (ong ? '<span class="pill accent-pill">กำลังสอบ</span>' : x === nx ? '<span class="pill soft-pill">ถัดไป</span>' : '') + '</div>';
     });
-    h += '<div class="center small muted" style="margin-top:8px">พักกลางวัน 12:00–13:00 น. · ตรวจสอบกับประกาศของโรงเรียนอีกครั้ง</div>';
+    if (dl.length) h += '<div class="center small muted" style="margin-top:6px">สอบเสร็จ ' + hm(Math.max.apply(null, dl.map(function (x) { return x.end; }))) + ' น. · ตรวจสอบกับประกาศของโรงเรียนอีกครั้ง</div>';
     app.innerHTML = '<div class="fade">' + h + '</div>';
     var chips = document.getElementById("exchips"), on = chips && chips.querySelector(".on");
     if (on) chips.scrollLeft = Math.max(0, on.offsetLeft - 40);
@@ -1557,6 +1612,8 @@
       list.classList.remove("fade"); void list.offsetWidth; list.classList.add("fade");
       return;
     }
+    var edt = e.target.closest("[data-exdate]");
+    if (edt) { exDate = parseDate(edt.getAttribute("data-exdate")); renderExams(); return; }
     var ec = e.target.closest("[data-excls]");
     if (ec) { exView = ec.getAttribute("data-excls"); renderExams(); return; }
     var em = e.target.closest("[data-exmine]");
